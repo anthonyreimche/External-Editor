@@ -1,0 +1,21 @@
+{
+  "id": "external-editor",
+  "name": "External Editor",
+  "version": "1.0.0",
+  "description": "Edit a photo in another app and get the result back. Send a photo, with your edits or without them, to an image editor as a 16-bit TIFF. When you save it there, it appears in the Library, stacked with the original.",
+  "author": "Anthony Reimche",
+  "main": "dist/index.js",
+  "license": "GPL-3.0-or-later",
+  "categories": ["library", "export"],
+  "keywords": ["external editor", "edit in", "round trip", "tiff", "16-bit", "retouch", "plug-in", "send to", "open with", "stack"],
+  "repository": "anthonyreimche/External-Editor",
+  "worksWith": ["anthonyreimche/Library", "anthonyreimche/Input-Colour-Profiles"],
+  "minAppVersion": "3.3.1",
+  "permissions": {
+    "programs": true,
+    "reason": "Opens the photos you send in the image editors you add. It starts no other program."
+  },
+  "languages": {
+    "available": ["fr", "de", "zh-Hans", "zh-Hant"]
+  }
+}
