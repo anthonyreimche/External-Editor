@@ -18,7 +18,7 @@
   "Remove {app}": "移除 {app}",
   "File": "檔案",
   "Colour space": "色彩空間",
-  "The file is a 16-bit TIFF. sRGB comes back looking the same everywhere. A wider space keeps more colour, but Safelight only reads it correctly with the Input Colour Profiles extension.": "檔案為 16 位元 TIFF。使用 sRGB 時，返回後的外觀在任何地方都一致。更寬的色彩空間能保留更多顏色，但 Safelight 需要擴充功能「輸入色彩描述檔」才能正確讀取。",
+  "The file is a 16-bit TIFF that carries its colour profile. sRGB looks right in any app. A wider space leaves room for stronger colours you make there, if the app uses the profile.": "檔案為 16 位元 TIFF，並帶有色彩描述檔。sRGB 在任何應用程式中都能正確顯示。更寬的色彩空間可為您在應用程式中調出的更鮮豔色彩留出空間，前提是該應用程式會使用此描述檔。",
   "Save it": "儲存位置",
   "Beside the photo": "照片旁邊",
   "In a subfolder": "子資料夾中",

@@ -107,7 +107,7 @@ function FileSection() {
   return (
     <ui.Section title={t("File")}>
       <ui.Stack gap={8}>
-        <ui.Field label={t("Colour space")} title={t("The file is a 16-bit TIFF. sRGB comes back looking the same everywhere. A wider space keeps more colour, but Safelight only reads it correctly with the Input Colour Profiles extension.")}>
+        <ui.Field label={t("Colour space")} title={t("The file is a 16-bit TIFF that carries its colour profile. sRGB looks right in any app. A wider space leaves room for stronger colours you make there, if the app uses the profile.")}>
           <ui.Select
             value={space}
             options={[...SPACES]}

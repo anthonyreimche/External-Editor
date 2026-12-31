@@ -316,6 +316,12 @@ export interface CatalogPhoto {
      *  (api.catalog.setInputProfile). Opaque to core, which only keys the
      *  photo's converted source by it. */
     inputProfile?: string;
+    /** How a TIFF's or PNG's codes are read (file-reading.ts): 1 at 8 bits a
+     *  channel with a TIFF's profile unread, on a photo edited that way; 2 at the
+     *  file's bit depth and through its profile. Undefined on a photo from before
+     *  3.3.1 not looked at yet, which reads as 1, and on every other format. Needs
+     *  Safelight 3.3.1. */
+    fileReading?: number;
     /** Set on a library source's photo: the key the source names it by, which
      *  follows it through renamed albums and names (see library-sources.ts). */
     sourceKey?: string;
@@ -3585,10 +3591,11 @@ export interface SafelightAPI {
         /** Turn non-RAW photos (JPEG, PNG, WebP, AVIF, TIFF, NetPBM) into linear
          *  Rec.709 yourself. Each load of such a photo asks `resolver` for a
          *  transform and hands it the original's bytes; core reads the file's
-         *  8-bit codes without colour management and applies the transform with
-         *  nothing clipped, so colour outside sRGB arrives as negative channels.
+         *  codes without colour management (8-bit, or since 3.3.1 a TIFF's or
+         *  PNG's own 16 bits) and applies the transform with nothing clipped, so colour outside sRGB arrives as negative channels.
          *  A null answer, a throw, an answer later than 3 s or an invalid
-         *  transform leaves the photo to the browser's decode (sRGB). Develop,
+         *  transform leaves the photo to core's own reading: a TIFF or 16-bit PNG
+         *  through its profile, any other file as sRGB. Develop,
          *  exports, headless renders and edited thumbnails use it; the Library's
          *  plain previews don't. One extension holds it: another's is refused
          *  with a warning, and registering again replaces your own. Dropped when
@@ -3758,6 +3765,12 @@ export interface SafelightAPI {
          *  stops them all, the photo in flight included (from 3.2.10; before, at
          *  their next file). Needs Safelight 3.2.4. */
         exportPhotos(photos: CatalogPhoto[], jobs: ExportJob[], onProgress?: (p: ExportProgress) => void, options?: ExportPhotosOptions): Promise<ExportResult[]>;
+        /** Called after each `exportPhotos` run in this window ends, yours or
+         *  another extension's (the Export panel's, Export Recipes'), for a tool
+         *  that keeps what the person does: the photos, each job's settings and
+         *  folder, and how it went. A run that rejects isn't told. Returns the
+         *  unsubscribe function. Needs Safelight 3.3.1. */
+        onExport(cb: (run: FinishedExport) => void): () => void;
         /** True when these settings write ProPhoto RGB at 8 bits a channel, where
          *  smooth gradients band: the export asks for 16 bits only for a TIFF or
          *  PNG set to 16. */
@@ -4849,7 +4862,9 @@ export interface DevelopState {
     restoreEdit: (edit: Pick<EditSnapshot, "params" | "paramBag">, label: string) => Promise<void>;
     reset: () => Promise<void>;
     /** Move the open photo from the older processing to the current one, as one
-     *  undoable step that keeps every other setting. */
+     *  undoable step that keeps every other setting. Since 3.3.1 a photo edited
+     *  while its TIFF or PNG was read at 8 bits a channel is read in full as well,
+     *  as an undo step of its own. */
     updateProcessing: () => Promise<void>;
     canUndo: () => boolean;
     canRedo: () => boolean;
@@ -4892,7 +4907,7 @@ export type LoadedPreview = Blob & {
 };
 
 /** What a background rebuild of a photo changed (see mergeRebuiltPhoto). */
-export type RebuiltChange = Partial<Pick<CatalogPhoto, "thumbnailBlob" | "thumbnailUrl" | "previewEdit" | "width" | "height" | "rotation" | "exif" | "decodeError" | "fileSize" | "mimeType" | "dateCreated" | "metadataPending" | "undatedBy">>;
+export type RebuiltChange = Partial<Pick<CatalogPhoto, "thumbnailBlob" | "thumbnailUrl" | "previewEdit" | "width" | "height" | "rotation" | "exif" | "decodeError" | "fileSize" | "mimeType" | "dateCreated" | "metadataPending" | "undatedBy" | "fileReading">>;
 
 export interface CatalogState {
     photos: CatalogPhoto[];
@@ -4956,6 +4971,10 @@ export interface CatalogState {
      *  api.catalog.setInputProfile instead: it checks that you hold the
      *  resolver, and draws edited thumbnails again. Needs Safelight 3.2.3. */
     setInputProfile: (ids: string[], token: string | null) => Promise<void>;
+    /** Read the photos' TIFFs and PNGs at their own bit depth and through their
+     *  profiles from now on, as one undo step. Update processing does this and
+     *  draws the photos again. Needs Safelight 3.3.1. */
+    readInFull: (ids: string[]) => Promise<void>;
     setRating: (id: string, rating: number) => Promise<void>;
     setColorLabel: (id: string, label: ColorLabel) => Promise<void>;
     setFlag: (id: string, flag: FlagStatus) => Promise<void>;
@@ -6634,6 +6653,16 @@ export interface RegisteredCommand {
     extensionId: string;
 }
 
+/** A command that ran to its end (api.commands.onRun). Needs Safelight 3.3.1. */
+export interface FinishedCommand {
+    name: string;
+    /** The words after the verb, as typed. */
+    words: string[];
+    photoIds: string[];
+    /** The extension that ran it through `run`, such as the Terminal. */
+    extensionId: string;
+}
+
 /** Verbs an extension adds to Safelight's consoles. A command registered here
  *  runs in the app through `run` (the Terminal extension's console), and one
  *  the manifest also declares under `commands` runs from the `safelight` CLI
@@ -6661,6 +6690,12 @@ export interface CommandsAPI {
         result: unknown;
         saved: string[];
     }>;
+    /** Called after each command an extension runs through `run` in this window
+     *  ends well, for a tool that keeps what the person does, such as a recorder;
+     *  a command that throws isn't told. Returns the unsubscribe function. Needs
+     *  the same permission as `run`: without it the call throws a
+     *  NotAllowedError. Needs Safelight 3.3.1. */
+    onRun(cb: (run: FinishedCommand) => void): () => void;
     /** Null when a result can be saved beside `photo`, else why not: the run
      *  context's canSaveBeside, for a panel of your own. No permission needed. */
     canSaveBeside(photo: CatalogPhoto): Promise<string | null>;
@@ -7689,7 +7724,7 @@ export interface PhotoGeometry {
     forward: number[];
 }
 
-/** How a non-RAW photo's 8-bit codes become linear Rec.709
+/** How a non-RAW photo's codes, 8-bit or 16-bit, become linear Rec.709
  *  (api.develop.registerInputProfiles). Nothing is clamped, so a colour
  *  outside sRGB arrives as negative channels, as it does from a RAW. */
 export interface InputTransform {
@@ -7713,7 +7748,8 @@ export interface InputProfilePhoto {
  *  (api.develop.registerInputProfiles). */
 export interface InputProfileResolver {
     /** The transform for `photo`, whose original is `file`; null leaves the
-     *  photo to the browser's own decode (sRGB, as without a resolver). A
+     *  photo to Safelight's own reading, as without a resolver: a TIFF or 16-bit
+     *  PNG through the profile it carries, any other file as sRGB. A
      *  throw, an answer later than 3 s or an invalid transform counts as null. */
     resolve(photo: InputProfilePhoto, file: Blob): Promise<InputTransform | null>;
 }
@@ -7841,6 +7877,24 @@ export interface ExportResult {
     /** The file names of the photos skipped because their originals are missing
      *  (CatalogPhoto.missing). Needs Safelight 3.2.10. */
     missing?: string[];
+}
+
+/** One job of a finished export, as api.export.onExport tells it: its settings,
+ *  and the path of the folder it wrote into, null for another delivery or
+ *  outside the desktop app. */
+export interface FinishedExportJob {
+    settings: ExportSettings;
+    folder: string | null;
+}
+
+/** An export that ended (api.export.onExport). Needs Safelight 3.3.1. */
+export interface FinishedExport {
+    /** The extension whose exportPhotos call it was. */
+    extensionId: string;
+    photoIds: string[];
+    jobs: FinishedExportJob[];
+    /** How each job went, in the jobs' order; `cancelled` on one that was stopped. */
+    results: ExportResult[];
 }
 
 /** What a headless render (api.export.renderPhotos) takes beyond the export
@@ -11471,7 +11525,7 @@ export type BandWeight = (distance: number, radius: number) => number;
  *  storage's origin, which orders two changes stamped at the same time. */
 export type ChangeStamp = [at: number, by: string];
 
-export type PhotoGroup = "location" | "shape" | "file" | "rating" | "colorLabel" | "flag" | "keywords" | "decodeError" | "copyName" | "stack" | "inputProfile" | "created";
+export type PhotoGroup = "location" | "shape" | "file" | "rating" | "colorLabel" | "flag" | "keywords" | "decodeError" | "copyName" | "stack" | "inputProfile" | "fileReading" | "created";
 
 /** A photo record's stamps, by group. */
 export type PhotoStamps = Partial<Record<PhotoGroup, ChangeStamp>>;

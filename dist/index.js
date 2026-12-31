@@ -143,7 +143,7 @@ function A(e, t, n) {
 	return C(e.project.pathOf(t) ?? "", n);
 }
 var j = (e, t) => e.kind === "project" ? T(e.folder, t) : null;
-async function M(e, t, n) {
+async function ee(e, t, n) {
 	if (!D(e).some((e) => e.id === t)) return !1;
 	let r = e.catalog.stackOf(t);
 	if (r?.ids.includes(n)) return !0;
@@ -152,15 +152,15 @@ async function M(e, t, n) {
 }
 //#endregion
 //#region src/send.ts
-var N = "external-editor", P = class extends Error {};
+var M = "external-editor", N = 2, P = class extends Error {};
 async function F(e) {
-	let t = s(e.settings, "fallbackFolder"), n = await e.project.pickKeptDirectory(N, t?.token ?? null);
+	let t = s(e.settings, "fallbackFolder"), n = await e.project.pickKeptDirectory(M, t?.token ?? null);
 	return n ? (c(e.settings, "fallbackFolder", {
 		token: n.token,
 		path: e.project.pathOf(n.folder) ?? n.folder.name
 	}), t && t.token !== n.token && await e.project.forgetKeptDirectory(t.token), !0) : !1;
 }
-function I(t, n) {
+function te(t, n) {
 	let r = t.i18n.t, i = new AbortController(), a = (e) => t.ui.notify(e);
 	async function o(n, r) {
 		if (await t.commands.canSaveBeside(r) === null) {
@@ -214,7 +214,8 @@ function I(t, n) {
 			includeLocation: !0
 		}, a = n === "original" ? {
 			...e,
-			id: `${N}:${e.id}`
+			id: `${M}:${e.id}`,
+			fileReading: N
 		} : e, [o] = await t.export.renderPhotos([a], i, void 0, {
 			processors: !1,
 			signal: r
@@ -312,7 +313,7 @@ function I(t, n) {
 					message: r("{app} couldn't be opened. If it was moved or updated, add it again in Preferences.", { app: e.name }),
 					action: {
 						label: r("Open Preferences"),
-						run: () => t.preferences.open(N)
+						run: () => t.preferences.open(M)
 					}
 				});
 			}
@@ -329,8 +330,8 @@ function I(t, n) {
 }
 //#endregion
 //#region src/menu.ts
-var L = 20, R = `${N}.add`, z = (e) => e.length > 1 ? ` (${e.length})` : "";
-function B(e, t) {
+var I = 20, L = `${M}.add`, R = (e) => e.length > 1 ? ` (${e.length})` : "";
+function z(e, t) {
 	let n = e.i18n.t, r = [];
 	function i(t, n, r, i) {
 		return e.registerGridMenuItem({
@@ -341,26 +342,26 @@ function B(e, t) {
 			onClick: i
 		}), t;
 	}
-	let a = (e, r, a, o) => i(`${N}.${e.id}.${r}`, a, (t) => n(o, { app: e.name }) + z(t), (n) => void t.send(e, n, r));
+	let a = (e, r, a, o) => i(`${M}.${e.id}.${r}`, a, (t) => n(o, { app: e.name }) + R(t), (n) => void t.send(e, n, r));
 	return { update() {
 		let t = s(e.settings, "editors"), o = t.flatMap((e, t) => {
-			let n = L + t / 100;
+			let n = I + t / 100;
 			return e.send === "both" ? [a(e, "edited", n, "Edit in {app}"), a(e, "original", n + .005, "Edit original in {app}")] : [a(e, e.send, n, "Edit in {app}")];
 		});
-		t.length === 0 && o.push(i(R, L, () => n("Edit in another app…"), () => e.preferences.open(N)));
+		t.length === 0 && o.push(i(L, I, () => n("Edit in another app…"), () => e.preferences.open(M)));
 		for (let t of r) o.includes(t) || e.unregisterGridMenuItem(t);
 		r = o;
 	} };
 }
 //#endregion
 //#region src/rt.ts
-var V, H;
-function U(e) {
-	H = e, V = e.react;
+var B, V;
+function ne(e) {
+	V = e, B = e.react;
 }
 //#endregion
 //#region src/Preferences.tsx
-var W = [
+var H = [
 	{
 		value: "srgb",
 		label: "sRGB"
@@ -378,18 +379,18 @@ var W = [
 		label: "ProPhoto RGB"
 	}
 ];
-function G(e) {
-	let [t, n] = V.useState(() => s(H.settings, e));
-	return V.useEffect(() => H.settings.onChange((t) => t === e && n(s(H.settings, e))), [e]), [t, (t) => {
-		n(t), c(H.settings, e, t);
+function U(e) {
+	let [t, n] = B.useState(() => s(V.settings, e));
+	return B.useEffect(() => V.settings.onChange((t) => t === e && n(s(V.settings, e))), [e]), [t, (t) => {
+		n(t), c(V.settings, e, t);
 	}];
 }
-function K() {
-	let e = H.ui, t = H.i18n.useT(), [n, r] = G("editors"), i = (e, t) => r(n.map((n) => n.id === e ? {
+function W() {
+	let e = V.ui, t = V.i18n.useT(), [n, r] = U("editors"), i = (e, t) => r(n.map((n) => n.id === e ? {
 		...n,
 		...t
 	} : n)), a = async () => {
-		let e = await H.programs.pick({
+		let e = await V.programs.pick({
 			title: t("Choose an app"),
 			toOpen: !0
 		});
@@ -401,10 +402,10 @@ function K() {
 			path: e.path,
 			send: "edited"
 		};
-		r([...s(H.settings, "editors"), n]);
+		r([...s(V.settings, "editors"), n]);
 	}, o = async (e) => {
 		let t = n.filter((t) => t.id !== e.id);
-		r(t), t.some((t) => t.token === e.token) || await H.programs.forget(e.token);
+		r(t), t.some((t) => t.token === e.token) || await V.programs.forget(e.token);
 	}, c = [
 		{
 			value: "edited",
@@ -419,125 +420,125 @@ function K() {
 			label: t("Offer both")
 		}
 	];
-	return /* @__PURE__ */ V.createElement(e.Section, { title: t("Apps") }, /* @__PURE__ */ V.createElement(e.Stack, { gap: 8 }, n.map((n) => /* @__PURE__ */ V.createElement(e.Stack, {
+	return /* @__PURE__ */ B.createElement(e.Section, { title: t("Apps") }, /* @__PURE__ */ B.createElement(e.Stack, { gap: 8 }, n.map((n) => /* @__PURE__ */ B.createElement(e.Stack, {
 		key: n.id,
 		gap: 2
-	}, /* @__PURE__ */ V.createElement(e.Row, { gap: 6 }, /* @__PURE__ */ V.createElement("div", { style: {
+	}, /* @__PURE__ */ B.createElement(e.Row, { gap: 6 }, /* @__PURE__ */ B.createElement("div", { style: {
 		flex: 1,
 		minWidth: 0
-	} }, /* @__PURE__ */ V.createElement(e.TextInput, {
+	} }, /* @__PURE__ */ B.createElement(e.TextInput, {
 		value: n.name,
 		"aria-label": t("Name in the menu"),
 		title: t("Name in the menu"),
 		onChange: (e) => i(n.id, { name: e })
-	})), /* @__PURE__ */ V.createElement("div", { style: { flex: "0 0 auto" } }, /* @__PURE__ */ V.createElement(e.Select, {
+	})), /* @__PURE__ */ B.createElement("div", { style: { flex: "0 0 auto" } }, /* @__PURE__ */ B.createElement(e.Select, {
 		value: n.send,
 		options: c,
 		ariaLabel: t("What {app} is sent", { app: n.name }),
 		title: t("Send the photo with your edits, as it was before them, or offer both in the menu."),
 		onChange: (e) => i(n.id, { send: c.find((t) => t.value === e)?.value ?? "edited" })
-	})), /* @__PURE__ */ V.createElement(e.Button, {
+	})), /* @__PURE__ */ B.createElement(e.Button, {
 		size: "sm",
 		variant: "ghost",
 		"aria-label": t("Remove {app}", { app: n.name }),
 		onClick: () => void o(n)
-	}, t("Remove"))), /* @__PURE__ */ V.createElement("div", { style: { wordBreak: "break-all" } }, /* @__PURE__ */ V.createElement(e.Text, {
+	}, t("Remove"))), /* @__PURE__ */ B.createElement("div", { style: { wordBreak: "break-all" } }, /* @__PURE__ */ B.createElement(e.Text, {
 		tone: "muted",
 		selectable: !0
-	}, n.path)))), /* @__PURE__ */ V.createElement(e.Row, { gap: 6 }, /* @__PURE__ */ V.createElement(e.Button, {
+	}, n.path)))), /* @__PURE__ */ B.createElement(e.Row, { gap: 6 }, /* @__PURE__ */ B.createElement(e.Button, {
 		size: "sm",
 		title: t("Then right-click photos in the Library and choose the app."),
 		onClick: () => void a()
 	}, t("Add an app…")))));
 }
-function q() {
-	let t = H.ui, n = H.i18n.useT(), [r, i] = G("colorSpace"), [a, o] = G("place"), [s, c] = G("subfolder"), [l, u] = G("suffix"), d = [{
+function G() {
+	let t = V.ui, n = V.i18n.useT(), [r, i] = U("colorSpace"), [a, o] = U("place"), [s, c] = U("subfolder"), [l, u] = U("suffix"), d = [{
 		value: "beside",
 		label: n("Beside the photo")
 	}, {
 		value: "subfolder",
 		label: n("In a subfolder")
 	}];
-	return /* @__PURE__ */ V.createElement(t.Section, { title: n("File") }, /* @__PURE__ */ V.createElement(t.Stack, { gap: 8 }, /* @__PURE__ */ V.createElement(t.Field, {
+	return /* @__PURE__ */ B.createElement(t.Section, { title: n("File") }, /* @__PURE__ */ B.createElement(t.Stack, { gap: 8 }, /* @__PURE__ */ B.createElement(t.Field, {
 		label: n("Colour space"),
-		title: n("The file is a 16-bit TIFF. sRGB comes back looking the same everywhere. A wider space keeps more colour, but Safelight only reads it correctly with the Input Colour Profiles extension.")
-	}, /* @__PURE__ */ V.createElement(t.Select, {
+		title: n("The file is a 16-bit TIFF that carries its colour profile. sRGB looks right in any app. A wider space leaves room for stronger colours you make there, if the app uses the profile.")
+	}, /* @__PURE__ */ B.createElement(t.Select, {
 		value: r,
-		options: [...W],
+		options: [...H],
 		ariaLabel: n("Colour space"),
-		onChange: (t) => i(W.find((e) => e.value === t)?.value ?? e.colorSpace)
-	})), /* @__PURE__ */ V.createElement(t.Field, { label: n("Save it") }, /* @__PURE__ */ V.createElement(t.Select, {
+		onChange: (t) => i(H.find((e) => e.value === t)?.value ?? e.colorSpace)
+	})), /* @__PURE__ */ B.createElement(t.Field, { label: n("Save it") }, /* @__PURE__ */ B.createElement(t.Select, {
 		value: a,
 		options: d,
 		ariaLabel: n("Save it"),
 		onChange: (e) => o(e === "subfolder" ? "subfolder" : "beside")
-	})), a === "subfolder" && /* @__PURE__ */ V.createElement(t.Field, { label: n("Subfolder") }, /* @__PURE__ */ V.createElement(t.TextInput, {
+	})), a === "subfolder" && /* @__PURE__ */ B.createElement(t.Field, { label: n("Subfolder") }, /* @__PURE__ */ B.createElement(t.TextInput, {
 		value: s,
 		placeholder: e.subfolder,
 		"aria-label": n("Subfolder"),
 		onChange: c
-	})), /* @__PURE__ */ V.createElement(t.Field, {
+	})), /* @__PURE__ */ B.createElement(t.Field, {
 		label: n("Added to the name"),
 		title: n("IMG_1.NEF goes out as IMG_1{suffix}.tif.", { suffix: l || e.suffix })
-	}, /* @__PURE__ */ V.createElement(t.TextInput, {
+	}, /* @__PURE__ */ B.createElement(t.TextInput, {
 		value: l,
 		placeholder: e.suffix,
 		"aria-label": n("Added to the name"),
 		onChange: u
-	})), /* @__PURE__ */ V.createElement(J, null)));
+	})), /* @__PURE__ */ B.createElement(K, null)));
 }
-function J() {
-	let e = H.ui, t = H.i18n.useT(), [n, r] = G("fallbackFolder"), i = async () => {
-		n && (r(null), await H.project.forgetKeptDirectory(n.token));
+function K() {
+	let e = V.ui, t = V.i18n.useT(), [n, r] = U("fallbackFolder"), i = async () => {
+		n && (r(null), await V.project.forgetKeptDirectory(n.token));
 	};
-	return /* @__PURE__ */ V.createElement(e.Field, {
+	return /* @__PURE__ */ B.createElement(e.Field, {
 		label: t("Folder for read-only photos"),
 		title: t("Where the file goes when the photo's own folder can't be written to, such as a memory card or a photo server.")
-	}, /* @__PURE__ */ V.createElement(e.Row, {
+	}, /* @__PURE__ */ B.createElement(e.Row, {
 		gap: 6,
 		wrap: !0
-	}, /* @__PURE__ */ V.createElement("div", { style: {
+	}, /* @__PURE__ */ B.createElement("div", { style: {
 		flex: 1,
 		minWidth: 0,
 		wordBreak: "break-all"
-	} }, /* @__PURE__ */ V.createElement(e.Text, {
+	} }, /* @__PURE__ */ B.createElement(e.Text, {
 		tone: "muted",
 		selectable: !0
-	}, n ? n.path : t("Ask when it's needed"))), /* @__PURE__ */ V.createElement(e.Button, {
+	}, n ? n.path : t("Ask when it's needed"))), /* @__PURE__ */ B.createElement(e.Button, {
 		size: "sm",
-		onClick: () => void F(H)
-	}, t(n ? "Change…" : "Choose folder…")), n && /* @__PURE__ */ V.createElement(e.Button, {
+		onClick: () => void F(V)
+	}, t(n ? "Change…" : "Choose folder…")), n && /* @__PURE__ */ B.createElement(e.Button, {
 		size: "sm",
 		variant: "ghost",
 		onClick: () => void i()
 	}, t("Forget"))));
 }
-function Y() {
-	let e = H.ui, t = H.i18n.useT(), [n, r] = G("stack"), [i, a] = G("cover"), o = [{
+function q() {
+	let e = V.ui, t = V.i18n.useT(), [n, r] = U("stack"), [i, a] = U("cover"), o = [{
 		value: "result",
 		label: t("The edited file")
 	}, {
 		value: "original",
 		label: t("The original")
 	}];
-	return /* @__PURE__ */ V.createElement(e.Section, { title: t("Back in the Library") }, /* @__PURE__ */ V.createElement(e.Stack, { gap: 8 }, /* @__PURE__ */ V.createElement(e.Toggle, {
+	return /* @__PURE__ */ B.createElement(e.Section, { title: t("Back in the Library") }, /* @__PURE__ */ B.createElement(e.Stack, { gap: 8 }, /* @__PURE__ */ B.createElement(e.Toggle, {
 		checked: n,
 		label: t("Stack it with the original"),
 		onChange: r
-	}), n && /* @__PURE__ */ V.createElement(e.Field, { label: t("On top of the stack") }, /* @__PURE__ */ V.createElement(e.Select, {
+	}), n && /* @__PURE__ */ B.createElement(e.Field, { label: t("On top of the stack") }, /* @__PURE__ */ B.createElement(e.Select, {
 		value: i,
 		options: o,
 		ariaLabel: t("On top of the stack"),
 		onChange: (e) => a(e === "original" ? "original" : "result")
 	}))));
 }
-function X() {
-	return /* @__PURE__ */ V.createElement(H.ui.Stack, { gap: 12 }, /* @__PURE__ */ V.createElement(K, null), /* @__PURE__ */ V.createElement(q, null), /* @__PURE__ */ V.createElement(Y, null));
+function J() {
+	return /* @__PURE__ */ B.createElement(V.ui.Stack, { gap: 12 }, /* @__PURE__ */ B.createElement(W, null), /* @__PURE__ */ B.createElement(G, null), /* @__PURE__ */ B.createElement(q, null));
 }
 //#endregion
 //#region src/sent.ts
-var Z = "sent", ee = 2592e6;
-function te(e) {
+var Y = "sent", X = 2592e6;
+function re(e) {
 	if (typeof e != "object" || !e) return null;
 	let { kind: t, folder: n, token: r, path: i } = e;
 	return t === "project" && typeof n == "string" ? {
@@ -549,9 +550,9 @@ function te(e) {
 		path: i
 	} : null;
 }
-function ne(e) {
+function ie(e) {
 	if (typeof e != "object" || !e) return null;
-	let { id: t, project: n, photoId: r, where: i, name: a, size: o, modified: s, since: c, at: l, resultId: u } = e, d = te(i);
+	let { id: t, project: n, photoId: r, where: i, name: a, size: o, modified: s, since: c, at: l, resultId: u } = e, d = re(i);
 	return !d || typeof t != "string" || typeof n != "string" || typeof r != "string" || typeof a != "string" || typeof o != "number" || typeof s != "number" || typeof c != "number" || typeof l != "number" ? null : {
 		id: t,
 		project: n,
@@ -565,11 +566,11 @@ function ne(e) {
 		...typeof u == "string" ? { resultId: u } : {}
 	};
 }
-function re(e, t = Date.now) {
+function ae(e, t = Date.now) {
 	let n = () => {
-		let t = e.get(Z, []);
-		return Array.isArray(t) ? t.map(ne).filter((e) => e !== null) : [];
-	}, r = (n) => e.set(Z, n.filter((e) => t() - e.at < ee).slice(-300));
+		let t = e.get(Y, []);
+		return Array.isArray(t) ? t.map(ie).filter((e) => e !== null) : [];
+	}, r = (n) => e.set(Y, n.filter((e) => t() - e.at < X).slice(-300));
 	return {
 		list: n,
 		add(e) {
@@ -589,11 +590,11 @@ function re(e, t = Date.now) {
 }
 //#endregion
 //#region src/watch.ts
-var ie = 2e3, ae = 3, oe = 5, se = 4, Q = (e, t) => e.size !== t.size || e.modified !== t.modified;
-function ce(e, t) {
+var oe = 2e3, se = 3, ce = 5, Z = 4, Q = (e, t) => e.size !== t.size || e.modified !== t.modified;
+function le(e, t) {
 	return !e.dateTimeOriginal || e.dateTimeOriginal !== t.dateTimeOriginal || e.subSecTimeOriginal && t.subSecTimeOriginal && e.subSecTimeOriginal !== t.subSecTimeOriginal ? !1 : e.cameraModel === t.cameraModel;
 }
-function le(e, t) {
+function ue(e, t) {
 	let n = e.i18n.t, r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map(), c = 0, l = !1, u = (t) => D(e).find((e) => e.id === t.photoId);
 	function p(e, t) {
 		let n = a.get(e);
@@ -611,7 +612,7 @@ function le(e, t) {
 		});
 	}
 	async function h(n, r, i) {
-		let a = !n.resultId, o = a && s(e.settings, "stack") && await M(e, n.photoId, r);
+		let a = !n.resultId, o = a && s(e.settings, "stack") && await ee(e, n.photoId, r);
 		t.update(n.id, {
 			...i,
 			resultId: r,
@@ -622,7 +623,7 @@ function le(e, t) {
 		let [s] = await e.library.importInPlace([a]);
 		if (s && "id" in s) return i.delete(a), h(r, s.id, o);
 		let c = (i.get(a) ?? 0) + 1;
-		i.set(a, c), !(c < se) && (i.delete(a), t.update(r.id, o), console.warn(`[external-editor] ${a}: ${s?.error ?? "no answer"}`), e.ui.notify({
+		i.set(a, c), !(c < Z) && (i.delete(a), t.update(r.id, o), console.warn(`[external-editor] ${a}: ${s?.error ?? "no answer"}`), e.ui.notify({
 			tone: "error",
 			project: !0,
 			message: n("{name} was saved, but Safelight can't read it.", { name: r.name })
@@ -651,7 +652,7 @@ function le(e, t) {
 		}
 		if (!a || !o) {
 			let e = (r.get(i.id) ?? 0) + 1;
-			r.set(i.id, e), a && e >= oe && t.remove([i.id]);
+			r.set(i.id, e), a && e >= ce && t.remove([i.id]);
 			return;
 		}
 		r.delete(i.id);
@@ -673,7 +674,7 @@ function le(e, t) {
 		if (r[0] || !t) return r[0];
 		let i = n.filter((n) => {
 			let r = u(n);
-			return r && !x(e, r.filename) && ce(t, r.exif);
+			return r && !x(e, r.filename) && le(t, r.exif);
 		});
 		return new Set(i.map((e) => u(e)?.relPath)).size === 1 ? i.sort((e, t) => t.at - e.at)[0] : void 0;
 	}
@@ -731,7 +732,7 @@ function le(e, t) {
 		if (i().length === 0) return;
 		let a = async () => {
 			for (let e of i()) await v(r, e);
-			if (!n && c++ % ae !== 0 && !l) return;
+			if (!n && c++ % se !== 0 && !l) return;
 			l = !1;
 			let e = /* @__PURE__ */ new Map();
 			for (let t of i()) {
@@ -743,23 +744,23 @@ function le(e, t) {
 		};
 		await (n ? d(r.path, a) : f(r.path, a));
 	}
-	let w = (e) => C(e).catch((e) => console.warn("[external-editor] looking for saved files failed:", e)), N = setInterval(() => void w(!1), ie), P = () => void w(!1);
-	return window.addEventListener("focus", P), {
+	let w = (e) => C(e).catch((e) => console.warn("[external-editor] looking for saved files failed:", e)), M = setInterval(() => void w(!1), oe), N = () => void w(!1);
+	return window.addEventListener("focus", N), {
 		check: () => C(!0),
 		stop() {
-			clearInterval(N), window.removeEventListener("focus", P);
+			clearInterval(M), window.removeEventListener("focus", N);
 		}
 	};
 }
 //#endregion
 //#region src/index.tsx
 var $ = [];
-function ue(e) {
-	U(e);
-	let t = re(e.settings), n = I(e, t), r = le(e, t), i = B(e, n);
+function de(e) {
+	ne(e);
+	let t = ae(e.settings), n = te(e, t), r = ue(e, t), i = z(e, n);
 	i.update(), e.registerSettings({
 		fields: [],
-		component: X,
+		component: J,
 		keywords: [
 			"external editor",
 			"apps",
@@ -770,13 +771,13 @@ function ue(e) {
 			"stack"
 		]
 	}), e.registerKeybinding({
-		id: `${N}.send`,
+		id: `${M}.send`,
 		label: "Edit in the first app on the list",
 		category: "General",
 		defaultCombo: "",
 		handler: () => {
 			let t = s(e.settings, "editors")[0];
-			if (!t) return e.preferences.open(N);
+			if (!t) return e.preferences.open(M);
 			n.send(t, e.catalog.targetIds(), t.send === "original" ? "original" : "edited");
 		}
 	}), $ = [
@@ -787,11 +788,11 @@ function ue(e) {
 		() => n.stop()
 	];
 }
-function de() {
+function fe() {
 	for (let e of $) e();
 	$ = [];
 }
 //#endregion
-export { ue as activate, de as deactivate };
+export { de as activate, fe as deactivate };
 
 //# sourceMappingURL=index.js.map

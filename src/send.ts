@@ -10,6 +10,9 @@ import type { SentFile, SentFiles, Where } from "./sent";
 
 export const EXTENSION_ID = "external-editor";
 
+/** CatalogPhoto.fileReading of a file read at its own bit depth and through its profile. */
+const READ_IN_FULL = 2;
+
 /** The photo's own folder takes no files, and no other has been picked. */
 class NoFolder extends Error {}
 
@@ -82,8 +85,9 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
       includeLocation: true,
     };
     // An edit is kept under the photo's id: under one that has none, the photo
-    // is drawn as it would open for the first time.
-    const source = as === "original" ? { ...photo, id: `${EXTENSION_ID}:${photo.id}` } : photo;
+    // is drawn as it would open for the first time. The older reading a TIFF or
+    // PNG can be held to belongs to its edit too.
+    const source = as === "original" ? { ...photo, id: `${EXTENSION_ID}:${photo.id}`, fileReading: READ_IN_FULL } : photo;
     const [drawn] = await api.export.renderPhotos([source], settings, undefined, { processors: false, signal });
     return drawn?.blob ?? null;
   }

@@ -37,6 +37,14 @@ describe("sending a photo", () => {
     expect(r.sent.list()[0].photoId).toBe(photo.id);
   });
 
+  it("reads a scan edited in an older version in full for a send without edits, and as its edits were made for one with them", async () => {
+    const r = rig();
+    const photo = r.addPhoto("scan.tif", { fileReading: 1 });
+    await r.send([photo.id], "original");
+    await r.send([photo.id], "edited");
+    expect(r.rendered.map((d) => d.photo.fileReading)).toEqual([2, 1]);
+  });
+
   it("opens several in one go, and each virtual copy under its own name", async () => {
     const r = rig();
     const a = r.addPhoto("IMG_1.nef");

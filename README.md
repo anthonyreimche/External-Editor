@@ -13,7 +13,7 @@ Each app can be sent the photo **with edits**, **without edits** (as it opens be
 ## How it works
 
 - The file goes beside the photo as `IMG_1-Edit.tif`, or into a subfolder. An existing file is never replaced: the next one is `IMG_1-Edit-2.tif`.
-- The file is 16 bits a channel. Safelight itself reads a TIFF at 8 bits a channel, so make large tonal changes before you send the photo, or in the other app.
+- The file is 16 bits a channel and carries its colour profile. Safelight reads what you save at the bit depth it was saved in and through the profile inside it, so save the profile with the file. A file without one is read as sRGB.
 - Save as often as you like: each save is read again, and the photo keeps the rating, keywords and Safelight edits you gave it.
 - A file saved under another name in the same folder comes back too, when its name starts with the name it was sent as, or when its metadata still names the same shot. It has to be a type Safelight opens, such as TIFF, JPEG or PNG.
 - Safelight can be closed while you edit. What you saved is stacked with its original the next time you open the folder.
@@ -23,7 +23,7 @@ Each app can be sent the photo **with edits**, **without edits** (as it opens be
 
 ## Preferences
 
-- **Colour space**: sRGB, Display P3, Adobe RGB or ProPhoto RGB. Safelight ignores the profile in a TIFF on its own, so a file in one of the wider three comes back with the wrong colours unless **Input Colour Profiles** is installed. Leave it at sRGB if you don't use that extension.
+- **Colour space**: sRGB, Display P3, Adobe RGB or ProPhoto RGB. A photo comes back with the same colours from any of them. Safelight sends colours within sRGB whichever you pick, so a wider space is for the stronger colours you make in the other app, and that app has to use the profile. sRGB looks right in any app.
 - **Save it** beside the photo or in a subfolder, and what is **added to the name**.
 - **Folder for read-only photos**.
 - **Stack it with the original**, and which of the two is on top.

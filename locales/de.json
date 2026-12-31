@@ -18,7 +18,7 @@
   "Remove {app}": "{app} entfernen",
   "File": "Datei",
   "Colour space": "Farbraum",
-  "The file is a 16-bit TIFF. sRGB comes back looking the same everywhere. A wider space keeps more colour, but Safelight only reads it correctly with the Input Colour Profiles extension.": "Die Datei ist ein TIFF mit 16 Bit. In sRGB sieht sie überall gleich aus, auch wenn sie zurückkommt. Ein größerer Farbraum bewahrt mehr Farben, doch Safelight liest ihn nur mit der Erweiterung Eingabe-Farbprofile richtig.",
+  "The file is a 16-bit TIFF that carries its colour profile. sRGB looks right in any app. A wider space leaves room for stronger colours you make there, if the app uses the profile.": "Die Datei ist ein TIFF mit 16 Bit, das sein Farbprofil enthält. sRGB sieht in jeder App richtig aus. Ein größerer Farbraum lässt Platz für kräftigere Farben, die Sie dort erzeugen, sofern die App das Profil nutzt.",
   "Save it": "Speichern",
   "Beside the photo": "Neben dem Foto",
   "In a subfolder": "In einem Unterordner",
