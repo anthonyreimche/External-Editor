@@ -322,6 +322,21 @@ export interface CatalogPhoto {
      *  3.3.1 not looked at yet, which reads as 1, and on every other format. Needs
      *  Safelight 3.3.1. */
     fileReading?: number;
+    /** Names the contents of the photo's file, and moves when the file is read
+     *  again (Re-import, api.library.importInPlace, or an open that finds it saved
+     *  since) with others in it, or opens at another size (file-revision.ts):
+     *  decoded pixels are out of date then. Undefined until the first of these. For
+     *  what is costly to make again, keep api.catalog.contentsRevision(photo)
+     *  instead. Needs Safelight 3.3.1. */
+    fileRevision?: string;
+    /** When the photo's file was last written, as of its last read (ms since the
+     *  epoch): an open that finds it at another time looks whether it changed.
+     *  Undefined on a photo from before 3.3.1, one whose file an open found at
+     *  another size and nothing has read yet, and a library source's. */
+    fileModified?: number;
+    /** A hash of what the file held at that read, when it was read whole
+     *  (hashContents), so a file with a new time alone isn't taken for changed. */
+    fileHash?: string;
     /** Set on a library source's photo: the key the source names it by, which
      *  follows it through renamed albums and names (see library-sources.ts). */
     sourceKey?: string;
@@ -1815,6 +1830,17 @@ export interface ProcessingStageContribution {
      *  `reach`. A stage at work without it keeps the view on the held size.
      *  Needs Safelight 3.2.9; older builds ignore it. */
     windowSafe?: boolean;
+    /** For a geometry stage: it draws the places past the photo's edge, such as
+     *  the corners a straighten leaves blank, from inside the photo. It runs
+     *  after every other geometry stage. While it is on it sets
+     *  `slFilled = true` in every pixel, and moves `srcUv` back inside the photo
+     *  where that lies past an edge; a pixel it leaves outside stays blank. The
+     *  copy develops with its own place in the photo, passes included, but
+     *  masks measure it from where the pixel is, which any stage reads as
+     *  `slPlaceUv`. Zoomed in, a view that shows past an edge keeps the size
+     *  Develop holds while the stage is at work, so copy and photo are as sharp.
+     *  Needs Safelight 3.3.1; older builds leave those places blank. */
+    fillsFrame?: boolean;
     /** The stage needs the decode as the sensor recorded it, as a film negative
      *  inversion does to read the film's densities. While the stage is at work
      *  on a photo (its `dormantWhen` doesn't hold), the photo renders without
@@ -1922,8 +1948,8 @@ export interface ProcessingStageContribution {
      *  It runs once per photo per render, before the photo is drawn. Every stage
      *  of a render is handed the same `input` for a photo, so stages that share a
      *  result (one lens profile behind several stages) can keep it, keyed by the
-     *  input. A render it begins of the same photo draws the bag it is handed
-     *  without asking again. Nothing it returns is stored, and the photo open in
+     *  input. A render of the same photo that it begins through your `api` draws
+     *  the bag it is handed without asking again. Nothing it returns is stored, and the photo open in
      *  Develop draws the values its extension works out there instead, except in
      *  an `slu` frame. Needs Safelight 3.2.10; older builds ignore it. */
     computeUniforms?(input: ComputeUniformsInput): Record<string, UniformValue> | null | undefined | Promise<Record<string, UniformValue> | null | undefined>;
@@ -3200,7 +3226,8 @@ export interface SafelightAPI {
          *  is, for any catalogue photo. Rendered small, at
          *  most 640 px on the long edge (about 4 MB of floats, where a default
          *  captureFloatFrame frame is about 17 MB), so it suits measuring a
-         *  selection. `options.paramBag` is drawn as renderPhotoFrame draws its
+         *  selection; `options.maxEdge` asks for up to 2048 px (at every point from
+         *  3.3.1, at "mask" alone before). `options.paramBag` is drawn as renderPhotoFrame draws its
          *  `paramBag`. When Safelight can't decode the original (an unsupported
          *  RAW, or an offline original) the frame is drawn from the photo's stored
          *  or embedded preview, as renderPhotoFrame's lossless frame is, so its
@@ -3742,7 +3769,8 @@ export interface SafelightAPI {
          *  `options.paramBag` is merged over each photo's own extension-stage
          *  params for this render only. The render runs the registered export
          *  processors unless `options.processors` is false; a render of the same
-         *  photo started from inside its export processors runs none either way.
+         *  photo that your own export processor starts while it works on it runs
+         *  none either way.
          *  A `signal` in `options` stops the render once it fires, partway through
          *  a photo too (from Safelight 3.2.10), with the photos finished by then.
          *  Returns one entry per input, in
@@ -3879,6 +3907,16 @@ export interface SafelightAPI {
          *  colorSpaceConversion: "none", imageOrientation: "none" })` to read it as
          *  the camera wrote it (since 3.2.8). */
         embeddedPreview(photoId: string): Promise<Blob | null>;
+        /** Whether a photo's file still holds what a result was made from. Keep what
+         *  this returns, undefined included, with anything costly you make from a
+         *  photo's pixels (a model's mask, an analysis); once it returns something
+         *  else for the photo, another program has saved other contents over the file
+         *  and the result is out of date. It stays the same for a file only read
+         *  again, moved or, as far as Safelight can tell, given a new date, so little
+         *  is made twice from the same pixels. A virtual copy gives its original's. A turn or an edit doesn't
+         *  move it. Undefined for a file that never changed since its import. Needs
+         *  Safelight 3.3.1. */
+        contentsRevision(photo: Pick<CatalogPhoto, "fileRevision">): string | undefined;
         /** The Library's photo right-click menu, for a surface that lists photos.
          *  Wire `onContextMenu` to each cell and render `overlays` inside the
          *  surface; the menu carries the built-in actions (open, rename, copy/paste
@@ -4038,8 +4076,13 @@ export interface SafelightAPI {
          *  written there fails (an export stops with the reason), and that is when
          *  to offer another folder. Rejects when Safelight can't read its record
          *  of kept folders just now (another program holds the file); try again
-         *  later. Uninstalling the extension forgets its kept folders. */
-        openKeptDirectory(token: string): Promise<KeptDirectory>;
+         *  later. Uninstalling the extension forgets its kept folders.
+         *  With `toRead` you are only going to read it (a folder you watch), so one
+         *  that can't be written into opens as well, and the only problems are
+         *  "gone" and "unknown". Needs Safelight 3.3.1. */
+        openKeptDirectory(token: string, options?: {
+            toRead?: boolean;
+        }): Promise<KeptDirectory>;
         /** Let a kept folder go once nothing of yours uses its token. */
         forgetKeptDirectory(token: string): Promise<void>;
         /** The absolute path behind a desktop folder handle, else null. */
@@ -4089,15 +4132,32 @@ export interface SafelightAPI {
          *  writes nothing there again. Resolves true once it is kept (already, or
          *  now); false with no project open, or in the browser build. Rejects when
          *  the copy fails, with the project open again as it was. A call made while
-         *  a project opens waits for it; calls made while one runs share it. It
-         *  can't be undone from here. A library source's catalogue is always kept
-         *  here. Needs Safelight 3.2.10. */
+         *  a project opens waits for it; calls made while one runs share it.
+         *  moveCatalogueToFolder takes it back. A library source's catalogue is
+         *  always kept here. Needs Safelight 3.2.10. */
         keepOnThisComputer(): Promise<boolean>;
+        /** Move the open project's catalogue, kept on this computer, back into its
+         *  folder with the ratings and edits made here. Safelight shows the person what
+         *  changed here and in the folder, asks whose change stays where both changed
+         *  the same thing, keeps both catalogues as they were, and opens the project on
+         *  the folder's. The project's offline copies go. Resolves true once it is
+         *  moved; false when the catalogue isn't kept here, they said no, or it couldn't
+         *  be moved, which Safelight tells them. Needs Safelight 3.3.1. */
+        moveCatalogueToFolder(): Promise<boolean>;
         /** Whether the open project's catalogue is kept on this computer. Needs
          *  Safelight 3.2.10. */
         isKeptOnThisComputer(): boolean;
         /** isKeptOnThisComputer as a React hook. Needs Safelight 3.2.10. */
         useKeptOnThisComputer(): boolean;
+        /** Whether the open project's folder isn't there (its drive is unplugged)
+         *  and the project is open on the catalogue kept on this computer. Every
+         *  photo is marked `missing`, ratings and edits are saved as ever, and
+         *  nothing on disk can be changed; the project opens again by itself once
+         *  the folder is back. A project whose catalogue isn't kept here doesn't
+         *  open without its folder. Needs Safelight 3.3.1. */
+        isFolderAway(): boolean;
+        /** isFolderAway as a React hook. Needs Safelight 3.3.1. */
+        useFolderAway(): boolean;
     };
     /** Bring files into the open project from outside it (a tether, a watch
      *  folder, a download), and open photos kept elsewhere as a project of their
@@ -4162,6 +4222,35 @@ export interface SafelightAPI {
             removed: number;
             kept: number;
         }>;
+        /** Small linear copies of RAWs kept on this computer, which Develop draws
+         *  from while the project's folder is away (api.project.isFolderAway). A
+         *  copy is the photo's entry in the develop-preview cache, at the size set
+         *  in Preferences ▸ Previews (3072 px on the long edge by default), so an
+         *  edit looks the same on it as with the RAW there; unlike a cached entry
+         *  it stays until it is removed, whatever the cache's limit, and Clear
+         *  cache leaves it. Copies are never photos of the project and never
+         *  exported: an export skips a photo whose original is missing and says so.
+         *  Needs Safelight 3.3.1. */
+        offlineCopies: {
+            /** Make copies of the photos `ids` (RAWs only; virtual copies share their
+             *  original's). One already cached is kept as it is; the rest are decoded,
+             *  a few at a time, about 2 s and 40 MB each. `onProgress` counts those
+             *  decoded; `signal` stops after the ones under way, and the copies made
+             *  stay. Resolves with the ids by outcome: `made`, `failed` (the file
+             *  couldn't be read or decoded), `notRaw`, and `full` when it stopped
+             *  because the disk took no more. Rejects in the browser build, with no
+             *  project open, while its folder is away, and for a project whose
+             *  catalogue isn't kept on this computer (api.project.keepOnThisComputer),
+             *  as that wouldn't open without its folder. */
+            make: typeof makeOfflineCopies;
+            /** The open project's copies: the photos that have one, how many files and
+             *  bytes they are, and what other projects' copies take (`elsewhere`). */
+            list: typeof offlineCopies;
+            /** Remove the copies of the photos `ids`, or all of the open project's. */
+            remove: typeof removeOfflineCopies;
+            /** Remove every project's copies. */
+            removeEverywhere: typeof removeEveryOfflineCopy;
+        };
         /** Offer a decoder for formats Safelight already imports: HEIC, a RAW
          *  format, JPEG and so on (a file extension Safelight doesn't import is
          *  left out, with a warning). It joins the end of each format's list in
@@ -4475,6 +4564,11 @@ export interface ExtensionSearchResult {
      *  results and older indexes, where the store reads the topics instead;
      *  [] means the registry found none (shown under Other). */
     categories?: string[];
+    /** Slugs of the groups inside the categories (Noise, Sharpness) the registry
+     *  put it in. Absent on live-search results and older indexes. */
+    groups?: string[];
+    /** How often its releases were downloaded. Absent on live-search results. */
+    downloads?: number;
     /** Type badge slug from the registry build (module, pipeline, panel), or
      *  null when it found none. */
     type?: string | null;
@@ -4485,6 +4579,8 @@ export interface ExtensionSearchResult {
     /** "owner/repo" extensions it pairs well with, linked both ways by the
      *  registry build. */
     worksWith?: string[];
+    /** Where the extension's manifest says its AI model runs. */
+    ai?: AiUse;
     /** Present when the registry lists the extension as discontinued. The store
      *  keeps it off Browse, lists it last in searches, and offers its replacement
      *  where it is installed. */
@@ -4534,16 +4630,28 @@ export interface StoreCategory {
     description: string;
 }
 
+/** A job inside a category, such as Noise in Detail and repair: small enough
+ *  to read all of. */
+export interface StoreGroup {
+    slug: string;
+    label: string;
+    /** The category its page is under. */
+    category: string;
+}
+
 /** A type badge: what an extension adds (Module, Processing, Panel). */
 export interface StoreType {
     slug: string;
     label: string;
 }
 
-/** The store's categories in display order and type badges in precedence order. */
+/** The store's categories and their groups in display order, and type badges in
+ *  precedence order. */
 export interface StoreVocabulary {
     categories: StoreCategory[];
     types: StoreType[];
+    /** Absent in an index from before groups. */
+    groups?: StoreGroup[];
 }
 
 /** Curation lists from the trust registry repo, fetched + normalized (lowercased)
@@ -4645,11 +4753,20 @@ export interface ExtensionManifest {
      *  "zh-Hant"), read through api.i18n. When the app's language isn't among
      *  them, `fallback` is used, then English. Needs Safelight 3.2.11. */
     languages?: ExtensionLanguages;
+    /** Set when the extension runs an AI model on photos: "local" when the model
+     *  runs on the person's computer, "server" when photos are sent to one. The
+     *  store shows it as the author's own statement; Safelight doesn't check it.
+     *  Any other value is ignored. Needs Safelight 3.3.1; older versions ignore
+     *  the field. */
+    ai?: AiUse;
     /** Where Safelight installed it from, as Safelight wrote it beside the files
      *  (never read from the manifest itself). Missing for a dev-folder copy and
      *  for installs made before Safelight 3.2.10. */
     installedFrom?: InstallOrigin;
 }
+
+/** safelight.json's `ai`: where the extension's AI model runs. */
+export type AiUse = "local" | "server";
 
 /** safelight.json's `languages`: the codes of the files in locales/, and the
  *  one to use when the app's language isn't among them. */
@@ -4863,7 +4980,7 @@ export interface DevelopState {
     reset: () => Promise<void>;
     /** Move the open photo from the older processing to the current one, as one
      *  undoable step that keeps every other setting. Since 3.3.1 a photo edited
-     *  while its TIFF or PNG was read at 8 bits a channel is read in full as well,
+     *  while its TIFF, PNG or netpbm file was read at 8 bits a channel is read in full as well,
      *  as an undo step of its own. */
     updateProcessing: () => Promise<void>;
     canUndo: () => boolean;
@@ -4907,7 +5024,7 @@ export type LoadedPreview = Blob & {
 };
 
 /** What a background rebuild of a photo changed (see mergeRebuiltPhoto). */
-export type RebuiltChange = Partial<Pick<CatalogPhoto, "thumbnailBlob" | "thumbnailUrl" | "previewEdit" | "width" | "height" | "rotation" | "exif" | "decodeError" | "fileSize" | "mimeType" | "dateCreated" | "metadataPending" | "undatedBy" | "fileReading">>;
+export type RebuiltChange = Partial<Pick<CatalogPhoto, "thumbnailBlob" | "thumbnailUrl" | "previewEdit" | "width" | "height" | "rotation" | "exif" | "decodeError" | "fileSize" | "mimeType" | "dateCreated" | "metadataPending" | "undatedBy" | "fileReading" | "fileRevision" | "fileModified" | "fileHash">>;
 
 export interface CatalogState {
     photos: CatalogPhoto[];
@@ -4971,7 +5088,7 @@ export interface CatalogState {
      *  api.catalog.setInputProfile instead: it checks that you hold the
      *  resolver, and draws edited thumbnails again. Needs Safelight 3.2.3. */
     setInputProfile: (ids: string[], token: string | null) => Promise<void>;
-    /** Read the photos' TIFFs and PNGs at their own bit depth and through their
+    /** Read the photos' TIFFs, PNGs and netpbm files at their own bit depth and through their
      *  profiles from now on, as one undo step. Update processing does this and
      *  draws the photos again. Needs Safelight 3.3.1. */
     readInFull: (ids: string[]) => Promise<void>;
@@ -5373,6 +5490,14 @@ export interface ProjectState {
     keptOnThisComputer: boolean;
     /** `api.project.keepOnThisComputer`. Needs Safelight 3.2.10. */
     keepOnThisComputer: () => Promise<boolean>;
+    /** `api.project.moveCatalogueToFolder`. Needs Safelight 3.3.1. */
+    moveCatalogueToFolder: () => Promise<boolean>;
+    /** Whether the open project's folder isn't there (its drive is unplugged) and the
+     *  project is open on the catalogue this computer keeps for it: every photo is
+     *  marked `missing`, edits are saved as ever, and nothing on disk can be changed.
+     *  The project opens again by itself once the folder is back. Needs Safelight
+     *  3.3.1. */
+    folderAway: boolean;
     dismissOpenError: () => void;
     dismissStorageNotice: () => void;
     /** Folder picker → open as project. Must run within a user gesture. */
@@ -5450,12 +5575,14 @@ export interface NativeFsBridge {
     /** A folder's entries. A link is listed as what it points to, and a broken one
      *  as a folder whose own listing fails; a folder link back above `path`, or into
      *  the project folder `root` when given, is left out. With `withSizes`, `size` is
-     *  a file's size in bytes, when it could be read; without it the files aren't
-     *  stat'ed, which saves a round trip each on a network share. */
+     *  a file's size in bytes and `mtimeMs` when it was last written, when they could
+     *  be read; without it the files aren't stat'ed, which saves a round trip each on
+     *  a network share. */
     list(path: string, root?: string, withSizes?: boolean): Promise<{
         name: string;
         kind: "file" | "directory";
         size?: number;
+        mtimeMs?: number;
     }[]>;
     mkdir(path: string): Promise<void>;
     /** Resolve a separate .safelight working directory for a project folder, under
@@ -5470,6 +5597,16 @@ export interface NativeFsBridge {
      *  (or the app data dir) that hold a catalogue, ascending. Absent on older
      *  Electron builds — feature-detect. */
     externalCatalogVariants?(rootPath: string, baseOverride?: string | null): Promise<number[]>;
+    /** The catalogues this computer keeps for a project folder, under `baseOverride`
+     *  (or the app data dir). With `movedBack`, those moved back into their folder
+     *  instead, `markedAt` being when. Needs Safelight 3.3.1. */
+    keptCatalogs?(baseOverride?: string | null, movedBack?: boolean): Promise<KeptCatalogEntry[]>;
+    /** Which folder is at `path` now, whatever its drive is called; null when there
+     *  is none. Needs Safelight 3.3.1. */
+    folderIdentity?(path: string): Promise<FolderIdentity | null>;
+    /** Where the folder `identity` names is mounted now, or null when no drive in
+     *  the computer holds it. Needs Safelight 3.3.1. */
+    findFolder?(identity: FolderIdentity): Promise<string | null>;
     /** The .safelight working directory of a library source's catalogue under the
      *  app's data dir, made if missing: one per `key` (the source and the library
      *  it shows), its folder named after `name`. Absent on older Electron builds —
@@ -5504,9 +5641,9 @@ export interface NativeFsBridge {
     } | null>;
     /** The folder `token` names for extension `id`, or why it can't be used.
      *  "unwritable" is not found for a Windows folder whose permissions refuse
-     *  writes (nothing is written to check). Rejects when the record of kept
-     *  folders can't be read just now. */
-    keptFolder?(id: string, token: string): Promise<{
+     *  writes (nothing is written to check), and never with `toRead`. Rejects when
+     *  the record of kept folders can't be read just now. */
+    keptFolder?(id: string, token: string, toRead: boolean): Promise<{
         path: string;
     } | {
         error: "unknown" | "gone" | "unwritable";
@@ -5542,6 +5679,28 @@ export interface NativeFsBridge {
     refreshProjectLock?(workingDir: string, token: string): Promise<boolean>;
     /** Give the lock back. Only the holder's token releases it. */
     releaseProjectLock?(workingDir: string, token: string): Promise<void>;
+}
+
+/** A folder told by the drive it is on and its file id there, so it is known under
+ *  another drive letter or mount name, and from a copy of it on another drive. */
+export interface FolderIdentity {
+    /** The volume's own id; null when it gives none, which leaves the folder unsure. */
+    volume: string | null;
+    file: string;
+    /** Its place on the volume, "/"-separated; "" for the root. */
+    path: string;
+}
+
+/** A catalogue this computer keeps for a project folder. */
+export interface KeptCatalogEntry {
+    /** Its .safelight working directory. */
+    dir: string;
+    /** Where the folder was last opened. */
+    path: string;
+    /** What the catalogue recorded of the folder, as read from disk. */
+    folder: unknown;
+    /** When it was marked as kept, in ms. */
+    markedAt: number;
 }
 
 /** The answer to NativeFsBridge.lockProject. `holder` says where the one holding
@@ -7555,9 +7714,9 @@ export interface FloatCaptureOptions {
     stage?: string;
     /** Merged over the photo's extension-stage params for this capture only. */
     paramBag?: Record<string, unknown>;
-    /** For renderPhotoFloatFrame at "mask": the frame's long edge in pixels, up
-     *  to 2048 (default 640). Other photo frames are read small and ignore it.
-     *  Needs Safelight 3.2.8. */
+    /** For renderPhotoFloatFrame: the frame's long edge in pixels, up to 2048
+     *  (default 640). Needs Safelight 3.2.8 at "mask" and 3.3.1 at every other
+     *  point, where older builds read the frame small. */
     maxEdge?: number;
 }
 
@@ -7582,9 +7741,10 @@ export interface FloatFrame {
      *  from, as api.develop.maskInputKey keys it: compare it with the key a
      *  saved result was made from. Needs Safelight 3.2.8. */
     inputKey?: string;
-    /** For a "mask" frame: false while it was drawn from a stand-in for the
-     *  photo (the camera preview before a RAW decodes), true from the photo's
-     *  own decode. Needs Safelight 3.2.8. */
+    /** False while the frame was drawn from a stand-in for the photo (the camera
+     *  preview before a RAW decodes, or while its original is out of reach), true
+     *  from the photo's own decode. On a "mask" frame since Safelight 3.2.8, and
+     *  on every renderPhotoFloatFrame frame since 3.3.1. */
     finalSource?: boolean;
 }
 
@@ -7832,6 +7992,14 @@ export interface ExportJob {
     destDir?: FileSystemDirectoryHandle;
 }
 
+/** What an exported photo was made from, when that isn't its original in full:
+ *  - "preview": the camera's preview inside a RAW Safelight can't open;
+ *  - "decoder": another decoder's reading of it, the usual one having failed.
+ *    Colours and detail may differ;
+ *  - "smaller": a frame smaller than the size asked for, the whole one being too
+ *    large for this computer to read or draw. */
+export type StandInKind = "preview" | "decoder" | "smaller";
+
 export interface ExportResult {
     exported: number;
     /** Filenames that could not be rendered. */
@@ -7874,6 +8042,20 @@ export interface ExportResult {
      *  a program couldn't hold a copy for every mask. Fewer effects may keep
      *  them, at any size. Needs Safelight 3.2.10. */
     withoutEffectsTooMany?: string[];
+    /** The exported photos drawn without an extension's mask, because the size it
+     *  gave didn't match its data, each with the names of the extensions. Needs
+     *  Safelight 3.3.1. */
+    masksLeftOut?: {
+        filename: string;
+        effects: string[];
+    }[];
+    /** The exported photos that weren't made from their originals in full, and what
+     *  each was made from instead. A photo with nothing fit to stand in for it
+     *  fails (see failures). Needs Safelight 3.3.1. */
+    standIns?: {
+        filename: string;
+        used: StandInKind;
+    }[];
     /** The file names of the photos skipped because their originals are missing
      *  (CatalogPhoto.missing). Needs Safelight 3.2.10. */
     missing?: string[];
@@ -7931,6 +8113,12 @@ export interface RenderedPhoto {
     /** The encoded image's pixel size (0 when blob is null). */
     width: number;
     height: number;
+    /** Why there is no image, worded for the user, where that is known. Needs
+     *  Safelight 3.3.1. */
+    failure?: string;
+    /** What the image was made from, when that isn't the original in full. Needs
+     *  Safelight 3.3.1. */
+    standIn?: StandInKind;
     /** The processing stages, by id, that the photo's edit calls for and it was
      *  drawn without, because they couldn't run on this graphics card: a shader
      *  that failed to build, or no room on the GPU for a stage's result. Absent
@@ -11029,6 +11217,58 @@ declare function importFiles(files: readonly IngestFile[], options?: IngestOptio
  *  removed. One result per path, in order; one that fails leaves the rest
  *  unaffected. Calls run one after another, with importFiles'. */
 declare function importInPlace(paths: readonly string[]): Promise<InPlaceResult[]>;
+
+// src/modules/library/offline-copies.ts
+
+export interface OfflineCopiesOptions {
+    /** Copies made so far, of those that had to be decoded. */
+    onProgress?: (done: number, total: number) => void;
+    /** Stops after the photos being decoded; the copies made stay. */
+    signal?: AbortSignal;
+}
+
+/** What came of each photo asked for, by id. One not reached before a stop is in
+ *  no list. */
+export interface OfflineCopiesMade {
+    made: string[];
+    /** Its file couldn't be read or decoded. */
+    failed: string[];
+    notRaw: string[];
+    /** It stopped because the disk took no more. */
+    full: boolean;
+}
+
+export interface OfflineCopies {
+    /** The open project's photos that have a copy, virtual copies included. */
+    ids: string[];
+    /** Those whose only copy was made before another program saved the RAW: Develop
+     *  can't draw from it. `make` replaces it. */
+    outdated: string[];
+    /** Every copy on the disk, the outdated ones too. */
+    count: number;
+    bytes: number;
+    /** The copies of every other project. */
+    elsewhere: {
+        count: number;
+        bytes: number;
+    };
+}
+
+/** Make offline copies of the photos `ids`. One the cache holds already is kept as
+ *  it is; the rest are decoded, a few at a time, behind any photo being opened.
+ *  Rejects where copies can't be made: in the browser, with no project open, on a
+ *  catalogue not kept on this computer, or with the folder away. */
+declare function makeOfflineCopies(ids: readonly string[], { onProgress, signal }?: OfflineCopiesOptions): Promise<OfflineCopiesMade>;
+
+/** The offline copies there are, and the disk space they take. */
+declare function offlineCopies(): Promise<OfflineCopies>;
+
+/** Remove the copies of the photos `ids`, or every one of the open project's. What
+ *  Safelight cached by itself stays. */
+declare function removeOfflineCopies(ids?: readonly string[]): Promise<void>;
+
+/** Remove the copies of every project, those of folders that are gone too. */
+declare function removeEveryOfflineCopy(): Promise<void>;
 
 // src/modules/library/read-metadata.ts
 

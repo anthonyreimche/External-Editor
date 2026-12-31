@@ -220,7 +220,7 @@ function te(t, n) {
 			processors: !1,
 			signal: r
 		});
-		return o?.blob ?? null;
+		return o;
 	}
 	function u(e, r, i, a) {
 		return d(e.path, async () => {
@@ -268,17 +268,20 @@ function te(t, n) {
 				label: r("Cancel"),
 				run: () => p.abort()
 			}
-		}), g = [], v = [], y = !1;
+		}), g = [], v = [], y = /* @__PURE__ */ new Set(), b = [], x = !1;
 		try {
 			for (let [e, n] of d.entries()) {
 				let r = t.catalog.photoDisplayName(n);
 				try {
 					let e = await o(c, n), t = await l(n, s, m);
 					if (m.aborted) break;
-					t ? g.push(await u(c, n, t, e)) : v.push(r);
+					t?.blob ? (g.push(await u(c, n, t.blob, e)), t.standIn && b.push({
+						filename: r,
+						used: t.standIn
+					})) : (v.push(r), t?.failure && y.add(t.failure));
 				} catch (e) {
 					if (e instanceof P) {
-						y = !0;
+						x = !0;
 						break;
 					}
 					console.warn(`[external-editor] ${r} couldn't be sent:`, e), v.push(r);
@@ -288,9 +291,9 @@ function te(t, n) {
 		} finally {
 			h.close();
 		}
-		let b = g.map((e) => e.file);
-		if ((m.aborted || y) && await f(c, b), !m.aborted) {
-			if (y) a({
+		let S = g.map((e) => e.file);
+		if ((m.aborted || x) && await f(c, S), !m.aborted) {
+			if (x) a({
 				tone: "warning",
 				project: !0,
 				message: r("The photo's folder can't be written to. Choose a folder for the files {app} edits.", { app: e.name }),
@@ -299,23 +302,45 @@ function te(t, n) {
 					run: () => void F(t).then((t) => t ? _(e, n, s) : void 0)
 				}
 			});
-			else if (v.length > 0 && a({
-				tone: "error",
-				message: r("{names} couldn't be prepared for {app}.", {
-					names: v.join(", "),
-					app: e.name
-				})
-			}), b.length !== 0) try {
-				await t.programs.open(e.token, g.map((e) => e.path));
-			} catch (n) {
-				console.warn(`[external-editor] ${e.path} couldn't be opened:`, n), await f(c, b), a({
-					tone: "error",
-					message: r("{app} couldn't be opened. If it was moved or updated, add it again in Preferences.", { app: e.name }),
-					action: {
-						label: r("Open Preferences"),
-						run: () => t.preferences.open(M)
+			else {
+				if (v.length > 0) {
+					let t = r("{names} couldn't be prepared for {app}.", {
+						names: v.join(", "),
+						app: e.name
+					});
+					a({
+						tone: "error",
+						message: [t, ...y].join(" ")
+					});
+				}
+				if (S.length !== 0) {
+					try {
+						await t.programs.open(e.token, g.map((e) => e.path));
+					} catch (n) {
+						console.warn(`[external-editor] ${e.path} couldn't be opened:`, n), await f(c, S), a({
+							tone: "error",
+							message: r("{app} couldn't be opened. If it was moved or updated, add it again in Preferences.", { app: e.name }),
+							action: {
+								label: r("Open Preferences"),
+								run: () => t.preferences.open(M)
+							}
+						});
+						return;
 					}
-				});
+					if (b.length > 0) {
+						let e = {
+							exported: S.length,
+							failed: [],
+							degradedTo8Bit: 0,
+							reducedPrecision: 0,
+							standIns: b
+						};
+						a({
+							tone: "warning",
+							message: t.export.describeResult(e)
+						});
+					}
+				}
 			}
 		}
 	}

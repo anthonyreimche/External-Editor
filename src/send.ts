@@ -5,7 +5,7 @@ import { alone } from "./lock";
 import { folderOf, openProject, pathIn, photoAt, photos, relPathOf, type OpenProject } from "./library";
 import { cleanFolder, cleanSuffix, joinRel, numbered, pathWithin, sentBase } from "./names";
 import { DEFAULTS, readPref, writePref, type Editor } from "./prefs";
-import type { CatalogPhoto, ExportSettings, NoticeOptions, SafelightAPI } from "./safelight";
+import type { CatalogPhoto, ExportResult, ExportSettings, NoticeOptions, RenderedPhoto, SafelightAPI } from "./safelight";
 import type { SentFile, SentFiles, Where } from "./sent";
 
 export const EXTENSION_ID = "external-editor";
@@ -74,7 +74,7 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
     }
   }
 
-  async function draw(photo: CatalogPhoto, as: SendAs, signal: AbortSignal): Promise<Blob | null> {
+  async function draw(photo: CatalogPhoto, as: SendAs, signal: AbortSignal): Promise<RenderedPhoto | undefined> {
     const settings: Partial<ExportSettings> = {
       format: "image/tiff",
       tiffBitDepth: 16,
@@ -89,7 +89,7 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
     // PNG can be held to belongs to its edit too.
     const source = as === "original" ? { ...photo, id: `${EXTENSION_ID}:${photo.id}`, fileReading: READ_IN_FULL } : photo;
     const [drawn] = await api.export.renderPhotos([source], settings, undefined, { processors: false, signal });
-    return drawn?.blob ?? null;
+    return drawn;
   }
 
   /** Write the file and note it, with no window looking for new files between. */
@@ -138,16 +138,23 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
     });
     const written: { file: SentFile; path: string }[] = [];
     const failed: string[] = [];
+    const reasons = new Set<string>();
+    const standIns: NonNullable<ExportResult["standIns"]> = [];
     let unplaced = false;
     try {
       for (const [i, photo] of wanted.entries()) {
         const name = api.catalog.photoDisplayName(photo);
         try {
           const place = await placeFor(project, photo);
-          const blob = await draw(photo, as, signal);
+          const drawn = await draw(photo, as, signal);
           if (signal.aborted) break;
-          if (blob) written.push(await write(project, photo, blob, place));
-          else failed.push(name);
+          if (drawn?.blob) {
+            written.push(await write(project, photo, drawn.blob, place));
+            if (drawn.standIn) standIns.push({ filename: name, used: drawn.standIn });
+          } else {
+            failed.push(name);
+            if (drawn?.failure) reasons.add(drawn.failure);
+          }
         } catch (error) {
           if (error instanceof NoFolder) {
             unplaced = true;
@@ -178,7 +185,8 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
       return;
     }
     if (failed.length > 0) {
-      tell({ tone: "error", message: t("{names} couldn't be prepared for {app}.", { names: failed.join(", "), app: editor.name }) });
+      const message = t("{names} couldn't be prepared for {app}.", { names: failed.join(", "), app: editor.name });
+      tell({ tone: "error", message: [message, ...reasons].join(" ") });
     }
     if (files.length === 0) return;
     try {
@@ -191,6 +199,11 @@ export function createSender(api: SafelightAPI, sent: SentFiles): Sender {
         message: t("{app} couldn't be opened. If it was moved or updated, add it again in Preferences.", { app: editor.name }),
         action: { label: t("Open Preferences"), run: () => api.preferences.open(EXTENSION_ID) },
       });
+      return;
+    }
+    if (standIns.length > 0) {
+      const exported = { exported: files.length, failed: [], degradedTo8Bit: 0, reducedPrecision: 0, standIns };
+      tell({ tone: "warning", message: api.export.describeResult(exported) });
     }
   }
 

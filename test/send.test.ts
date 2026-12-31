@@ -77,6 +77,23 @@ describe("sending a photo", () => {
     expect(last(r)).toMatchObject({ tone: "error", message: "bad.nef couldn't be prepared for Retoucher." });
   });
 
+  it("says why one can't be drawn, when Safelight does", async () => {
+    const r = rig();
+    r.api.export.renderPhotos = async ([photo]) => [{ photo, blob: null, width: 0, height: 0, failure: "There isn't enough memory." }];
+    await r.send([r.addPhoto("a.nef").id, r.addPhoto("b.nef").id]);
+    expect(last(r)).toMatchObject({ tone: "error", message: "a.nef, b.nef couldn't be prepared for Retoucher. There isn't enough memory." });
+  });
+
+  it("says when a photo wasn't sent from its RAW in full, in Safelight's words", async () => {
+    const r = rig();
+    const render = r.api.export.renderPhotos;
+    r.api.export.renderPhotos = async (...args) =>
+      (await render(...args)).map((image) => (image.photo.filename === "new.cr3" ? { ...image, standIn: "preview" } : image));
+    await r.send([r.addPhoto("new.cr3").id, r.addPhoto("good.nef").id]);
+    expect(r.opened[0].files).toHaveLength(2);
+    expect(last(r)).toMatchObject({ tone: "warning", message: "Exported 2. new.cr3: preview." });
+  });
+
   it("leaves out photos whose original is missing", async () => {
     const r = rig();
     await r.send([r.addPhoto("IMG_1.nef", { missing: true }).id]);

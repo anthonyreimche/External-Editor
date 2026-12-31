@@ -18,6 +18,7 @@ Each app can be sent the photo **with edits**, **without edits** (as it opens be
 - A file saved under another name in the same folder comes back too, when its name starts with the name it was sent as, or when its metadata still names the same shot. It has to be a type Safelight opens, such as TIFF, JPEG or PNG.
 - Safelight can be closed while you edit. What you saved is stacked with its original the next time you open the folder.
 - A virtual copy is sent under its own name and stacked with the copy.
+- A RAW Safelight can't open yet is sent from the camera's preview, and a notice says so. A photo that can't be read now, such as when memory runs out, isn't sent, and the notice says why.
 - When the photo's folder can't be written to, such as a memory card or a photo server, you choose another folder once. Files there aren't in the Library, and a notice shows you where they are.
 - A file you send and never save stays in the folder; delete it if you don't want it. Files are followed for 30 days after they were sent or last saved.
 

@@ -7,6 +7,7 @@ import * as React from "react";
 import { create } from "zustand";
 import type {
   CatalogPhoto,
+  ExportResult,
   ExportSettings,
   GridMenuItemContribution,
   KeyActionContribution,
@@ -188,6 +189,8 @@ export function fakeApi(options: Options = {}) {
         rendered.push(...list.map((photo) => ({ photo, settings })));
         return list.map((photo) => ({ photo, blob: photo.decodeError ? null : new Blob(["tiff"]), width: 1, height: 1 }));
       },
+      describeResult: ({ exported, standIns }: ExportResult) =>
+        `Exported ${exported}. ${(standIns ?? []).map((s) => `${s.filename}: ${s.used}`).join(", ")}.`,
     },
     project: {
       pathOf: (dir: FakeDir) => dir.path,
