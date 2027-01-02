@@ -3,6 +3,7 @@
   "name": "External Editor",
   "version": "1.0.2",
   "description": "Edit a photo in another app and get the result back. Send a photo, with your edits or without them, to an image editor as a 16-bit TIFF. When you save it there, it appears in the Library, stacked with the original.",
+  "icon": "https://cdn.jsdelivr.net/gh/anthonyreimche/External-Editor@main/media/icon.jpg",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-or-later",
