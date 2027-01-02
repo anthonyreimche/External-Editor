@@ -29,6 +29,8 @@ Each app can be sent the photo **with edits**, **without edits** (as it opens be
 - **Folder for read-only photos**.
 - **Stack it with the original**, and which of the two is on top.
 
+![The extension's preferences: the apps, the colour space, where the file is saved and what is added to its name, and how it is stacked.](media/panel.webp)
+
 ## Adding an app
 
 - On Windows, pick the program's `.exe`. An app from the Microsoft Store is in `%LOCALAPPDATA%\Microsoft\WindowsApps`.
